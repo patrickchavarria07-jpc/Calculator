@@ -1,8 +1,9 @@
-# Calculator
+# Calculator Time Machine
 
-A desktop calculator built with Python and Tkinter. It supports addition,
-subtraction, multiplication, division, chained calculations, and keyboard input.
-No third-party Python packages are required.
+A private, offline desktop calculator with an editable calculation tape and
+clear rounding indicators. It supports addition, subtraction, multiplication,
+division, chained calculations, and keyboard input. Built with Python and
+Tkinter; no third-party Python packages are required.
 
 ## Run
 
@@ -36,11 +37,36 @@ all digits of the stored value; use its horizontal scrollbar to inspect a
 value that does not fit. It starts at the right while entering a number and at
 the left after a result.
 
+### Time Machine
+
+Each completed operation, including intermediate operations in a chain, appears
+on the tape. Select an entry and choose **Use result** (or double-click it) to
+bring its result back into the calculator. If an operator is pending, the result
+is used as its second operand. Choose **Edit / note** to change an entry’s
+operands, operator, or note; this recalculates **only that entry**. Later entries
+are independent snapshots and do not change. Remove deletes the selected entry.
+The calculator’s `C` button clears its current calculation, not the tape.
+
+Use **Save** to write the tape to a local JSON file and **Open** to replace the
+current tape from a file. Opening also resets the current calculation. The tape
+is not autosaved; save before closing or clearing it. The file contains tape
+entries and notes, not an unfinished calculation. Files are validated and
+results recalculated on load. The app does not send your calculations anywhere.
+A tape holds up to 500 entries; save and clear it to continue when it is full.
+Notes can be up to 500 characters.
+
+### Honest precision
+
 Addition, subtraction and multiplication are exact for supported results.
-Division is rounded to **28 significant digits**, using round-half-even. Later
-operations use that stored result, so a rounded division such as `1 ÷ 3` is not
-exactly one third. To limit resource usage, calculations requiring more than
-about 1,000 digits of precision or more than 1,000 characters in a fixed-point
+Division is rounded to **28 significant digits**, using round-half-even. The
+calculator and tape show **≈** when the operation was inexact or uses a value
+that was already approximate. This indication follows results through chained
+operations and tape reuse. An exact division such as `1 ÷ 8` is not marked.
+Later operations use the stored decimal, so a rounded division such as `1 ÷ 3`
+is not exactly one third. Editing an operand replaces it with a new, exact
+user-entered value; unchanged operands retain their approximation status.
+
+To limit resource usage, calculations requiring more than about 1,000 digits of precision or more than 1,000 characters in a fixed-point
 result are rejected instead of silently truncating. Press a number or `C` to
 recover from an error.
 
@@ -55,4 +81,5 @@ python3 -m unittest discover -s tests -v
 On Windows, replace `python3` with `py -3`. Tests do not require Tkinter or a
 display; GUI behavior and the Windows launcher should also be checked manually
 on their target platforms. `calculator_model.py` contains the calculation and
-state logic; `calculator.py` is the Tk interface.
+state-machine and tape logic; `tape_session.py` handles local files; `calculator.py` is
+the Tk interface.
