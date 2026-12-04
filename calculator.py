@@ -1,26 +1,8 @@
 """A standalone calculator using only Python's standard library."""
 
 import tkinter as tk
-from decimal import Decimal, InvalidOperation, localcontext
 
-
-def calculate(left, operator, right):
-    with localcontext() as context:
-        context.prec = 28
-        a, b = Decimal(left), Decimal(right)
-        if operator == "+":
-            result = a + b
-        elif operator == "−":
-            result = a - b
-        elif operator == "×":
-            result = a * b
-        elif operator == "÷":
-            if b == 0:
-                raise ValueError("Cannot divide by zero")
-            result = a / b
-        else:
-            raise ValueError("Unknown operator")
-        return format(result, "f").rstrip("0").rstrip(".") if "." in format(result, "f") else format(result, "f")
+from calculator_model import CalculatorModel, keyboard_key
 
 
 class Calculator(tk.Tk):
@@ -30,21 +12,27 @@ class Calculator(tk.Tk):
         self.geometry("380x560")
         self.minsize(320, 470)
         self.configure(bg="#13151c")
-        self.value = "0"
-        self.left = None
-        self.operator = None
-        self.fresh = True
-        self.error = False
-        self.history = tk.StringVar(value="Ready to calculate")
-        self.display = tk.StringVar(value="0")
+        self.model = CalculatorModel()
+        self.history = tk.StringVar(value=self.model.history)
+        self.display = tk.StringVar(value=self.model.value)
+        self.notice = tk.StringVar(value="Enter =  •  Esc clear  •  Backspace delete")
 
         tk.Label(self, text="CALCULATOR", bg="#13151c", fg="#939aaf",
                  font=("Segoe UI", 11, "bold"), anchor="w").pack(fill="x", padx=24, pady=(24, 12))
         tk.Label(self, textvariable=self.history, bg="#13151c", fg="#939aaf",
                  font=("Segoe UI", 11), anchor="e").pack(fill="x", padx=24)
-        self.screen = tk.Label(self, textvariable=self.display, bg="#13151c", fg="#f4f6fc",
-                               font=("Segoe UI", 34), anchor="e")
-        self.screen.pack(fill="x", padx=24, pady=(4, 20))
+        # An entry with a scrollbar exposes every digit rather than silently
+        # rounding the visible value. It remains read-only; keys go to the model.
+        display_frame = tk.Frame(self, bg="#13151c")
+        display_frame.pack(fill="x", padx=24, pady=(4, 12))
+        self.screen = tk.Entry(display_frame, textvariable=self.display, justify="right",
+                               font=("Segoe UI", 34), relief="flat", bd=0,
+                               state="readonly", readonlybackground="#13151c",
+                               fg="#f4f6fc", takefocus=False)
+        self.screen.pack(fill="x")
+        scrollbar = tk.Scrollbar(display_frame, orient="horizontal", command=self.screen.xview)
+        scrollbar.pack(fill="x")
+        self.screen.configure(xscrollcommand=scrollbar.set)
         keys = tk.Frame(self, bg="#13151c")
         keys.pack(fill="both", expand=True, padx=16, pady=(0, 12))
         for column in range(4):
@@ -63,59 +51,26 @@ class Calculator(tk.Tk):
                       activeforeground="white", relief="flat", bd=0, cursor="hand2",
                       font=("Segoe UI", 21), takefocus=True).grid(
                           row=row, column=column, columnspan=span, sticky="nsew", padx=4, pady=4)
-        tk.Label(self, text="Enter  =     •     Esc  clear     •     Backspace  delete",
-                 bg="#13151c", fg="#939aaf", font=("Segoe UI", 9)).pack(pady=(0, 14))
+        tk.Label(self, textvariable=self.notice, bg="#13151c", fg="#939aaf",
+                 font=("Segoe UI", 9)).pack(pady=(0, 14))
         self.bind("<Key>", self.keyboard)
 
     def keyboard(self, event):
-        aliases = {"Return": "=", "KP_Enter": "=", "Escape": "C", "BackSpace": "delete"}
-        key = aliases.get(event.keysym, event.char)
-        key = {"*": "×", "/": "÷", "-": "−", "c": "C", "C": "C"}.get(key, key)
-        if key and key in list("0123456789.+−×÷=C") + ["delete"]:
+        key = keyboard_key(event.keysym, event.char)
+        if key is not None:
             self.press(key)
             return "break"
 
     def press(self, key):
-        if key == "C" or self.error:
-            self.value, self.left, self.operator = "0", None, None
-            self.fresh, self.error = True, False
-            self.history.set("Ready to calculate")
-            if key == "C":
-                self.refresh()
-                return
-        try:
-            if key in "0123456789.":
-                if self.fresh:
-                    self.value = "0"
-                    self.fresh = False
-                if key == ".":
-                    if "." not in self.value:
-                        self.value += "."
-                elif len(self.value) < 24:
-                    self.value = key if self.value == "0" else self.value + key
-            elif key == "delete":
-                if not self.fresh:
-                    self.value = self.value[:-1] or "0"
-            elif key in ("+", "−", "×", "÷"):
-                if self.operator and not self.fresh:
-                    self.value = calculate(self.left, self.operator, self.value)
-                self.left, self.operator, self.fresh = self.value, key, True
-                self.history.set(f"{self.left} {key}")
-            elif key == "=" and self.operator and not self.fresh:
-                self.history.set(f"{self.left} {self.operator} {self.value} =")
-                self.value = calculate(self.left, self.operator, self.value)
-                self.left, self.operator, self.fresh = None, None, True
-        except (ValueError, InvalidOperation, ArithmeticError) as error:
-            self.history.set(str(error) if isinstance(error, ValueError) else "Unable to calculate")
-            self.value, self.error = "Error", True
+        self.model.press(key)
         self.refresh()
 
     def refresh(self):
-        shown = self.value
-        if len(shown) > 20:
-            shown = format(Decimal(shown), ".12g")
-        self.display.set(shown)
-        self.screen.configure(font=("Segoe UI", 34 if len(shown) < 13 else 22))
+        self.history.set(self.model.history)
+        self.display.set(self.model.value)
+        self.notice.set(self.model.notice or "Enter =  •  Esc clear  •  Backspace delete")
+        self.screen.configure(font=("Segoe UI", 34 if len(self.model.value) < 13 else 22))
+        self.screen.xview_moveto(0 if self.model.fresh else 1)
 
 
 if __name__ == "__main__":
