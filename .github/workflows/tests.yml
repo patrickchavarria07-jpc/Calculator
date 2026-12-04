@@ -5,7 +5,8 @@ on:
 
 jobs:
   unit-tests:
-    runs-on: ubuntu-latest
+    # Python 3.9 is no longer preinstalled on the newest Ubuntu runner.
+    runs-on: ${{ matrix.python-version == '3.9' && 'ubuntu-22.04' || 'ubuntu-latest' }}
     strategy:
       matrix:
         python-version: ['3.9', '3.10', '3.11', '3.12', '3.13']
@@ -15,3 +16,10 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m unittest discover -s tests -v
+
+  gui-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb xauth
+      - run: xvfb-run -a /usr/bin/python3 -m unittest discover -s tests -v
