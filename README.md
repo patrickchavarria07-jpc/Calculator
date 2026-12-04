@@ -1,6 +1,6 @@
-# Calculator Time Machine
+# Midnight Ledger
 
-A private, offline desktop calculator with an editable calculation tape and
+A private, offline desktop calculator with an editable Time Machine tape and
 clear rounding indicators. It supports addition, subtraction, multiplication,
 division, chained calculations, and keyboard input. Built with Python and
 Tkinter; no third-party Python packages are required.
@@ -41,8 +41,11 @@ the left after a result.
 
 Each completed operation, including intermediate operations in a chain, appears
 on the tape. Select an entry and choose **Use result** (or double-click it) to
-bring its result back into the calculator. If an operator is pending, the result
-is used as its second operand. Choose **Edit / note** to change an entry’s
+bring its result back into the calculator. The tape is also keyboard-accessible:
+Tab to the journal, use Up and Down to select a step, and press Enter to reuse
+it. Use **Hide tape** to focus on the calculator or make the window narrower,
+and **Show tape** to bring it back. If an operator is pending, the result is
+used as its second operand. Choose **Edit / note** to change an entry’s
 operands, operator, or note; this recalculates **only that entry**. Later entries
 are independent snapshots and do not change. Remove deletes the selected entry.
 The calculator’s `C` button clears its current calculation, not the tape.
@@ -66,8 +69,8 @@ Later operations use the stored decimal, so a rounded division such as `1 ÷ 3`
 is not exactly one third. Editing an operand replaces it with a new, exact
 user-entered value; unchanged operands retain their approximation status.
 
-To limit resource usage, calculations requiring more than about 1,000 digits of precision or more than 1,000 characters in a fixed-point
-result are rejected instead of silently truncating. Press a number or `C` to
+To limit resource usage, calculations requiring more than about 1,000 digits of
+precision or more than 1,000 characters in a fixed-point result are rejected instead of silently truncating. Press a number or `C` to
 recover from an error.
 
 ## Development and tests
@@ -78,8 +81,9 @@ Run the headless arithmetic, state-machine and keyboard mapping tests with:
 python3 -m unittest discover -s tests -v
 ```
 
-On Windows, replace `python3` with `py -3`. Tests do not require Tkinter or a
-display; GUI behavior and the Windows launcher should also be checked manually
-on their target platforms. `calculator_model.py` contains the calculation and
-state-machine and tape logic; `tape_session.py` handles local files; `calculator.py` is
-the Tk interface.
+On Windows, replace `python3` with `py -3`. The model and persistence tests run
+without Tkinter or a display; GUI integration tests are skipped if either is
+unavailable. CI runs the GUI tests under Xvfb. The Windows launcher should also
+be checked manually on Windows. `calculator_model.py` contains the calculation,
+state-machine and tape logic; `tape_session.py` handles local files;
+`calculator.py` is the Tk interface.
