@@ -36,6 +36,45 @@ class GuiTests(unittest.TestCase):
         self.assertTrue(self.app.model.approximate)
         self.assertEqual(self.app.display.get(), "0." + "3" * 28)
 
+    def test_timeline_navigation_and_collapse(self):
+        self.assertIn("YOUR TAPE IS EMPTY", self.app.tape_list.text.get("1.0", "end"))
+        for key in ("1", "+", "2", "×", "3", "="):
+            self.app.press(key)
+        self.assertEqual(self.app.tape_list.size(), 2)
+        self.assertEqual(self.app.tape_count.get(), "2 STEPS")
+        self.assertEqual(self.app.tape_list.curselection(), (1,))
+        self.app.tape_list._navigate(-1)
+        self.assertEqual(self.app.tape_list.curselection(), (0,))
+        self.app.tape_list._reuse_keyboard(None)
+        self.assertEqual(self.app.model.value, "3")
+        self.app.toggle_tape()
+        self.app.update()
+        self.assertFalse(self.app.tape_panel.winfo_ismapped())
+        self.assertIn("Show tape", self.app.toggle_button.cget("text"))
+        self.app.toggle_tape()
+        self.app.update()
+        self.assertTrue(self.app.tape_panel.winfo_ismapped())
+        self.assertEqual(self.app.tape_list.size(), 2)
+
+    def test_delete_button_and_full_values(self):
+        for key in ("1", "2", "3"):
+            self.app.press(key)
+
+        def descendants(widget):
+            for child in widget.winfo_children():
+                yield child
+                yield from descendants(child)
+
+        delete = next(w for w in descendants(self.app)
+                      if isinstance(w, tk.Button) and w.cget("text") == "⌫")
+        delete.invoke()
+        self.assertEqual(self.app.model.value, "12")
+        for key in ("÷", "7", "="):
+            self.app.press(key)
+        self.assertIn(self.app.model.value, self.app.tape_list.get(0))
+        self.assertIn("≈", self.app.tape_list.get(0))
+        self.assertTrue(self.app.tape_list.text.cget("xscrollcommand"))
+
     def test_edit_dialog_and_save_open(self):
         for key in ("1", "+", "2", "="):
             self.app.press(key)
